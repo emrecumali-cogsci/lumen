@@ -31,6 +31,27 @@ public partial class LumenWorld : Node3D
     private static readonly StringName SnVignette = "vignette";
     private static readonly StringName SnFade = "fade";
 
+    /// <summary>
+    /// Freeze the intro (light ignition, fade-in) at its start, leaving the world dark.
+    /// Used by the session's signal-check stage, where only the sky should be visible.
+    /// </summary>
+    [Export] public bool HoldIntro { get; set; }
+
+    /// <summary>
+    /// Pin calm to a fixed value and ignore incoming `state` calm, or null to follow the bridge.
+    /// Used during the awakening, where the live calm reading is what is being measured.
+    /// Signal quality keeps updating either way.
+    /// </summary>
+    public float? CalmOverride
+    {
+        get => _calmOverride;
+        set
+        {
+            _calmOverride = value;
+            if (value.HasValue) _calmTarget = Mathf.Clamp(value.Value, 0f, 1f);
+        }
+    }
+
     public float Calm => _calm;
 
     /// <summary>Set the smoothed calm and its target at once, without the usual glide (trailer director).</summary>
@@ -49,6 +70,7 @@ public partial class LumenWorld : Node3D
 
     private float _calmTarget = 0.45f;
     private float _calm = 0.3f;
+    private float? _calmOverride;
     private float _quality = 1f;
     private float _time;
     private float _pulseT = -1f;
@@ -185,7 +207,7 @@ public partial class LumenWorld : Node3D
 
     private void OnState(float calm, float focus, float quality)
     {
-        _calmTarget = calm;
+        if (!_calmOverride.HasValue) _calmTarget = calm;
         _quality = quality;
     }
 
@@ -217,7 +239,7 @@ public partial class LumenWorld : Node3D
     public override void _Process(double delta)
     {
         float dt = (float)delta;
-        _time += dt;
+        if (!HoldIntro) _time += dt;
         _clock += dt;
         if (_restartAt >= 0 && _clock >= _restartAt) { _restartAt = -1; RestartIntro(); }
         _calm = Mathf.Lerp(_calm, _calmTarget, 1f - Mathf.Exp(-CalmSmoothing * dt));
