@@ -1,0 +1,124 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/World/Wisp.cs" id="1_wisp"]
+[ext_resource type="Shader" path="res://Shaders/wisp_core.gdshader" id="2_core"]
+[ext_resource type="Shader" path="res://Shaders/halo.gdshader" id="3_halo"]
+[ext_resource type="Shader" path="res://Shaders/soft_particle.gdshader" id="4_particle"]
+[ext_resource type="Shader" path="res://Shaders/pulse_ring.gdshader" id="5_ring"]
+
+[sub_resource type="ShaderMaterial" id="Mat_core"]
+render_priority = 0
+shader = ExtResource("2_core")
+shader_parameter/core_color = Color(1, 0.97, 0.9, 1)
+shader_parameter/edge_color = Color(1, 0.6, 0.26, 1)
+shader_parameter/intensity = 6.0
+
+[sub_resource type="SphereMesh" id="Mesh_core"]
+material = SubResource("Mat_core")
+radius = 0.15
+height = 0.3
+radial_segments = 32
+rings = 16
+
+[sub_resource type="ShaderMaterial" id="Mat_halo"]
+render_priority = 1
+shader = ExtResource("3_halo")
+shader_parameter/color = Color(1, 0.72, 0.42, 1)
+shader_parameter/intensity = 0.8
+
+[sub_resource type="QuadMesh" id="Mesh_halo"]
+material = SubResource("Mat_halo")
+size = Vector2(2.6, 2.6)
+
+[sub_resource type="Gradient" id="Grad_trail"]
+offsets = PackedFloat32Array(0, 0.12, 0.55, 1)
+colors = PackedColorArray(1, 0.96, 0.88, 0, 1, 0.84, 0.58, 0.95, 1, 0.56, 0.26, 0.45, 0.85, 0.3, 0.12, 0)
+
+[sub_resource type="GradientTexture1D" id="Tex_trail_color"]
+gradient = SubResource("Grad_trail")
+
+[sub_resource type="Curve" id="Curve_trail"]
+_data = [Vector2(0, 0.25), 0.0, 5.0, 0, 0, Vector2(0.15, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), -1.4, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="Tex_trail_scale"]
+curve = SubResource("Curve_trail")
+
+[sub_resource type="ParticleProcessMaterial" id="Process_trail"]
+emission_shape = 1
+emission_sphere_radius = 0.12
+direction = Vector3(0, 1, 0)
+spread = 180.0
+initial_velocity_min = 0.05
+initial_velocity_max = 0.3
+gravity = Vector3(0, 0.16, 0)
+damping_min = 0.2
+damping_max = 0.6
+scale_min = 0.5
+scale_max = 1.4
+scale_curve = SubResource("Tex_trail_scale")
+color_ramp = SubResource("Tex_trail_color")
+turbulence_enabled = true
+turbulence_noise_strength = 0.6
+turbulence_noise_scale = 3.0
+turbulence_influence_min = 0.04
+turbulence_influence_max = 0.14
+
+[sub_resource type="ShaderMaterial" id="Mat_trail"]
+render_priority = 2
+shader = ExtResource("4_particle")
+shader_parameter/energy = 2.2
+
+[sub_resource type="QuadMesh" id="Mesh_trail"]
+material = SubResource("Mat_trail")
+size = Vector2(0.12, 0.12)
+
+[sub_resource type="ShaderMaterial" id="Mat_ring"]
+render_priority = 1
+shader = ExtResource("5_ring")
+shader_parameter/color = Color(1, 0.8, 0.55, 1)
+shader_parameter/progress = 0.0
+shader_parameter/energy = 3.0
+
+[sub_resource type="PlaneMesh" id="Mesh_ring"]
+material = SubResource("Mat_ring")
+size = Vector2(2, 2)
+
+[node name="Wisp" type="Node3D"]
+script = ExtResource("1_wisp")
+
+[node name="Core" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = SubResource("Mesh_core")
+
+[node name="Halo" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = SubResource("Mesh_halo")
+
+[node name="Light" type="OmniLight3D" parent="."]
+light_color = Color(1, 0.86, 0.68, 1)
+light_energy = 2.2
+light_volumetric_fog_energy = 0.55
+light_size = 0.12
+light_specular = 0.7
+shadow_enabled = true
+shadow_bias = 0.04
+shadow_normal_bias = 1.2
+shadow_blur = 1.4
+omni_range = 11.0
+omni_attenuation = 0.9
+
+[node name="Trail" type="GPUParticles3D" parent="."]
+cast_shadow = 0
+amount = 140
+lifetime = 2.4
+fixed_fps = 60
+visibility_aabb = AABB(-6, -6, -6, 12, 12, 12)
+process_material = SubResource("Process_trail")
+draw_pass_1 = SubResource("Mesh_trail")
+
+[node name="PulseRing" type="MeshInstance3D" parent="."]
+top_level = true
+visible = false
+cast_shadow = 0
+mesh = SubResource("Mesh_ring")

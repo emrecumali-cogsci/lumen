@@ -1,0 +1,72 @@
+; Lumen — Godot 4.7 (.NET) project configuration.
+; Authored by hand; safe to edit as text.
+
+config_version=5
+
+[application]
+
+config/name="Lumen"
+config/description="EEG-driven light game. A dark world, a guiding light."
+config/version="0.1.0"
+run/main_scene="res://Scenes/Main.tscn"
+config/features=PackedStringArray("4.7", "C#", "Forward Plus")
+boot_splash/bg_color=Color(0.006, 0.008, 0.013, 1)
+boot_splash/show_image=false
+config/icon="res://icon.svg"
+
+[autoload]
+
+IntentClient="*res://Scripts/Net/IntentClient.cs"
+KeyboardFallback="*res://Scripts/Input/KeyboardFallback.cs"
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/size/resizable=true
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/vsync/vsync_mode=1
+
+[dotnet]
+
+project/assembly_name="Lumen"
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="forward_plus"
+anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/use_debanding=true
+lights_and_shadows/positional_shadow/atlas_size=4096
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality=3
+environment/defaults/default_clear_color=Color(0.006, 0.008, 0.013, 1)
+environment/volumetric_fog/volume_size=96
+environment/volumetric_fog/volume_depth=96
+
+[shader_globals]
+
+wisp_position={
+"type": "vec3",
+"value": Vector3(0, 1.4, 0)
+}
+reveal_radius={
+"type": "float",
+"value": 8.0
+}
+lumen_calm={
+"type": "float",
+"value": 0.5
+}
+pulse_origin={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+pulse_radius={
+"type": "float",
+"value": 0.0
+}
+pulse_intensity={
+"type": "float",
+"value": 0.0
+}

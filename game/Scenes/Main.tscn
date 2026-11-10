@@ -1,0 +1,190 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/World/LumenWorld.cs" id="1_world"]
+[ext_resource type="Script" path="res://Scripts/World/WorldGenerator.cs" id="2_gen"]
+[ext_resource type="Script" path="res://Scripts/World/CameraRig.cs" id="3_cam"]
+[ext_resource type="PackedScene" path="res://Scenes/Wisp.tscn" id="4_wisp"]
+[ext_resource type="PackedScene" path="res://Scenes/Hud.tscn" id="5_hud"]
+[ext_resource type="Shader" path="res://Shaders/ground.gdshader" id="6_ground"]
+[ext_resource type="Shader" path="res://Shaders/postfx.gdshader" id="7_post"]
+[ext_resource type="Material" path="res://Materials/rock.tres" id="8_rock"]
+[ext_resource type="Material" path="res://Materials/column.tres" id="9_column"]
+[ext_resource type="Material" path="res://Materials/crystal.tres" id="10_crystal"]
+[ext_resource type="Shader" path="res://Shaders/mote.gdshader" id="11_mote"]
+[ext_resource type="Script" path="res://Scripts/Stimulus/StimulusEngine.cs" id="12_stim"]
+
+[sub_resource type="Environment" id="Env_night"]
+background_mode = 1
+background_color = Color(0.006, 0.008, 0.013, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.3, 0.38, 0.55, 1)
+ambient_light_energy = 0.04
+tonemap_mode = 4
+tonemap_exposure = 1.25
+ssr_enabled = true
+ssr_max_steps = 48
+ssr_fade_in = 0.2
+ssr_fade_out = 1.6
+ssao_enabled = true
+ssao_radius = 1.4
+ssao_intensity = 2.2
+ssao_power = 1.6
+glow_enabled = true
+glow_levels/1 = 0.2
+glow_levels/2 = 0.6
+glow_levels/3 = 1.0
+glow_levels/4 = 0.8
+glow_levels/5 = 1.0
+glow_levels/6 = 0.5
+glow_intensity = 0.85
+glow_strength = 1.1
+glow_bloom = 0.04
+glow_blend_mode = 1
+glow_hdr_threshold = 0.85
+glow_hdr_scale = 2.2
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.04
+volumetric_fog_albedo = Color(0.42, 0.47, 0.58, 1)
+volumetric_fog_emission = Color(0.004, 0.006, 0.013, 1)
+volumetric_fog_emission_energy = 1.0
+volumetric_fog_anisotropy = 0.55
+volumetric_fog_length = 80.0
+volumetric_fog_detail_spread = 2.0
+volumetric_fog_ambient_inject = 0.15
+volumetric_fog_sky_affect = 0.0
+adjustment_enabled = true
+adjustment_contrast = 1.08
+adjustment_saturation = 1.05
+
+[sub_resource type="CameraAttributesPractical" id="CamAttr"]
+dof_blur_far_enabled = true
+dof_blur_far_distance = 24.0
+dof_blur_far_transition = 18.0
+dof_blur_amount = 0.05
+
+[sub_resource type="ShaderMaterial" id="Mat_ground"]
+render_priority = 0
+shader = ExtResource("6_ground")
+shader_parameter/rock_dark = Color(0.016, 0.018, 0.022, 1)
+shader_parameter/rock_light = Color(0.13, 0.122, 0.114, 1)
+shader_parameter/moss_color = Color(0.02, 0.046, 0.036, 1)
+shader_parameter/vein_color = Color(1, 0.56, 0.24, 1)
+shader_parameter/pulse_color = Color(1, 0.8, 0.55, 1)
+shader_parameter/vein_energy = 1.8
+shader_parameter/vein_width = 0.07
+shader_parameter/pulse_energy = 0.7
+shader_parameter/bump_strength = 1.3
+shader_parameter/darkness_floor = 0.16
+
+[sub_resource type="PlaneMesh" id="Mesh_ground"]
+material = SubResource("Mat_ground")
+size = Vector2(220, 220)
+
+[sub_resource type="Gradient" id="Grad_mote"]
+offsets = PackedFloat32Array(0, 0.25, 0.75, 1)
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0.9, 1, 1, 1, 0.7, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="Tex_mote"]
+gradient = SubResource("Grad_mote")
+
+[sub_resource type="ParticleProcessMaterial" id="Process_mote"]
+emission_shape = 3
+emission_box_extents = Vector3(20, 3, 20)
+direction = Vector3(0, 1, 0)
+spread = 180.0
+initial_velocity_min = 0.02
+initial_velocity_max = 0.12
+gravity = Vector3(0, 0.015, 0)
+scale_min = 0.4
+scale_max = 1.3
+color_ramp = SubResource("Tex_mote")
+turbulence_enabled = true
+turbulence_noise_strength = 0.35
+turbulence_noise_scale = 6.0
+turbulence_influence_min = 0.02
+turbulence_influence_max = 0.06
+
+[sub_resource type="ShaderMaterial" id="Mat_mote"]
+render_priority = 0
+shader = ExtResource("11_mote")
+shader_parameter/mote_color = Color(0.5, 0.64, 0.86, 1)
+shader_parameter/lit_color = Color(1, 0.76, 0.48, 1)
+shader_parameter/base_energy = 0.35
+shader_parameter/lit_energy = 2.4
+
+[sub_resource type="QuadMesh" id="Mesh_mote"]
+material = SubResource("Mat_mote")
+size = Vector2(0.05, 0.05)
+
+[sub_resource type="ShaderMaterial" id="Mat_post"]
+shader = ExtResource("7_post")
+shader_parameter/vignette = 0.5
+shader_parameter/grain = 0.028
+shader_parameter/aberration = 0.0012
+shader_parameter/fade = 0.0
+shader_parameter/shadow_tint = Color(0.004, 0.006, 0.014, 1)
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_world")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_night")
+camera_attributes = SubResource("CamAttr")
+
+[node name="Moonlight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.9083, 0.2298, -0.3495, 0, 0.8356, 0.5493, 0.4183, -0.4989, 0.759, 0, 20, 0)
+light_color = Color(0.5, 0.6, 0.88, 1)
+light_energy = 0.3
+light_volumetric_fog_energy = 0.4
+light_specular = 0.3
+shadow_enabled = true
+shadow_blur = 2.0
+directional_shadow_max_distance = 60.0
+
+[node name="Ground" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = SubResource("Mesh_ground")
+
+[node name="World" type="Node3D" parent="."]
+script = ExtResource("2_gen")
+RockMaterial = ExtResource("8_rock")
+ColumnMaterial = ExtResource("9_column")
+CrystalMaterial = ExtResource("10_crystal")
+
+[node name="Wisp" parent="." instance=ExtResource("4_wisp")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 1.45, 0)
+
+[node name="Motes" type="GPUParticles3D" parent="."]
+cast_shadow = 0
+amount = 520
+lifetime = 9.0
+preprocess = 9.0
+visibility_aabb = AABB(-30, -8, -30, 60, 16, 60)
+process_material = SubResource("Process_mote")
+draw_pass_1 = SubResource("Mesh_mote")
+
+[node name="Camera" type="Camera3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 0.7071, -0.7071, 0, -0.7071, -0.7071, 30, 9, -9)
+current = true
+fov = 48.0
+near = 0.1
+far = 250.0
+script = ExtResource("3_cam")
+TargetPath = NodePath("../Wisp")
+
+[node name="PostFx" type="CanvasLayer" parent="."]
+layer = 1
+
+[node name="Screen" type="ColorRect" parent="PostFx"]
+material = SubResource("Mat_post")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Hud" parent="." instance=ExtResource("5_hud")]
+
+[node name="Stimulus" type="Node" parent="."]
+script = ExtResource("12_stim")

@@ -1,0 +1,12 @@
+# Godot
+.godot/
+/android/
+export_presets.cfg.bak
+
+# .NET
+bin/
+obj/
+*.user
+.vs/
+.vscode/
+mono_crash.*.json

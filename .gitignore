@@ -1,0 +1,31 @@
+# Lumen — kök .gitignore
+# game/ ve bridge/ kendi .gitignore'larına sahip (Godot/.NET ve Python); burada
+# yalnızca onların kapsamadığı üretilmiş çıktılar var.
+
+# --- Fragman: üretilmiş olan hiçbir şey depoya girmez ---
+# Kareler (render başına ~1800 PNG) ve kurgu çıktıları yeniden üretilebilir:
+#   render_trailer.ps1 → frames + events.json,  compose.py → out/*.mp4
+trailer/render/
+trailer/out/
+
+# Ses: make_audio.py ile yeniden üretiliyor, 31 MB'ı WAV.
+# Önizleme mp3'ü ve spektrogram da üretilmiş çıktı; dinlemek/incelemek için
+# paylaşılan sürücüde tutulsun. make_audio.py ve README.md depoda kalır.
+trailer/audio/*.wav
+trailer/audio/*.mp3
+trailer/audio/*_spectrogram.png
+
+# --- Performans ölçümü ---
+# BENCHMARK_FORMAT.md kararı: csv/json + rapor depoya, ekran görüntüleri Drive'a.
+docs/perf/**/*.png
+docs/perf/**/*.jpg
+docs/perf/**/*.mp4
+
+# --- İşletim sistemi / editör artıkları ---
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+.idea/
+.vscode/

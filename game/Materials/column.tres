@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://Shaders/stone.gdshader" id="1_stone"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_stone")
+shader_parameter/stone_dark = Color(0.014, 0.016, 0.021, 1)
+shader_parameter/stone_light = Color(0.13, 0.132, 0.142, 1)
+shader_parameter/moss_color = Color(0.024, 0.052, 0.042, 1)
+shader_parameter/rune_color = Color(0.36, 0.86, 1, 1)
+shader_parameter/pulse_color = Color(1, 0.74, 0.44, 1)
+shader_parameter/displacement = 0.0
+shader_parameter/rune_energy = 2.4
+shader_parameter/darkness_floor = 0.12
