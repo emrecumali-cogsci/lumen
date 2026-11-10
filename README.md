@@ -1,4 +1,4 @@
-# Lumen — EEG ile oynanan oyun
+# Lumen — EEG 
 
 Karanlık bir dünyada bir ışığı zihninizle yönlendirirsiniz. Sakinlik ışığı büyütür, göz kırpma ışık darbesi gönderir; ileride titreşen kristallere bakarak seçim (cVEP/SSVEP) ve sol/sağ el hayal ederek yönlendirme (motor imgeleme) eklenecek.
 
