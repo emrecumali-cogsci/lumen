@@ -12,6 +12,8 @@
 [ext_resource type="Material" path="res://Materials/crystal.tres" id="10_crystal"]
 [ext_resource type="Shader" path="res://Shaders/mote.gdshader" id="11_mote"]
 [ext_resource type="Script" path="res://Scripts/Stimulus/StimulusEngine.cs" id="12_stim"]
+[ext_resource type="PackedScene" path="res://Scenes/SessionOverlay.tscn" id="13_session_ui"]
+[ext_resource type="Script" path="res://Scripts/Session/SessionDirector.cs" id="14_session"]
 
 [sub_resource type="Environment" id="Env_night"]
 background_mode = 1
@@ -188,3 +190,8 @@ mouse_filter = 2
 
 [node name="Stimulus" type="Node" parent="."]
 script = ExtResource("12_stim")
+
+[node name="SessionOverlay" parent="." instance=ExtResource("13_session_ui")]
+
+[node name="Session" type="Node" parent="."]
+script = ExtResource("14_session")

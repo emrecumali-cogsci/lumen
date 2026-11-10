@@ -17,12 +17,17 @@ import numpy as np
 
 from lumen_bridge.backends.base import Backend, Emit
 from lumen_bridge.decoding.ssvep import Decision, SsvepSession
+from lumen_bridge.eeg.baseline import BaselineRecorder
 from lumen_bridge.eeg.lsl_inlet import LslEegReader, pick_channels, resolve_stream
 from lumen_bridge.eeg.preprocessing import band_power, channel_quality
 from lumen_bridge.eeg.ringbuffer import RingBuffer
 from lumen_bridge.protocol import clamp01, now
 
 log = logging.getLogger(__name__)
+
+#: Marker the game sends when the signal check ("Yıldızlar") ends; `extra["excluded"]`
+#: lists the channels whose contact was too poor to decode from.
+SIGNAL_CHECK_END_MARKER = "signal_check_end"
 
 
 class RunningRange:
@@ -98,6 +103,11 @@ class LslEegBackend(Backend):
         self._focus_range = RunningRange()
         self._calm = 0.5
         self._focus = 0.5
+        # Per-person calm/focus scales, measured during the game's awakening stage.
+        # Until `baseline_end` freezes them, the running min/max above is used.
+        self.baseline = BaselineRecorder()
+        # Channels the signal check found unusable (lower-case labels).
+        self._excluded: set[str] = set()
 
     # -- game inputs (loop thread) -----------------------------------------
     def on_targets(self, targets: list[dict[str, Any]]) -> None:
@@ -107,11 +117,39 @@ class LslEegBackend(Backend):
                 self.session.set_targets(self.targets)
 
     def on_marker(self, name: str, extra: dict[str, Any], t_local: float) -> None:
+        # Baseline window (Uyanış) and signal check (Yıldızlar) are handled on the loop
+        # thread, where the calm/focus features are computed; only the SSVEP session is
+        # shared with the reader thread.
+        if self.baseline.on_marker(name, extra):
+            if name == "baseline_start":
+                self._calm_range = RunningRange()
+                self._focus_range = RunningRange()
+            return
+        if name == SIGNAL_CHECK_END_MARKER:
+            excluded = extra.get("excluded")
+            self.set_excluded_channels(excluded if isinstance(excluded, list) else [])
+            return
         with self._lock:
             if self.session is not None:
                 self.session.on_marker(name, extra, t_local)
             elif name == "stim_start":
                 log.warning("stim_start before the EEG stream is connected; ignored")
+
+    def set_excluded_channels(self, names: list[Any]) -> None:
+        """Drop these channels from SSVEP decoding and from the calm/focus features.
+
+        Called from the signal check: a channel whose star never lit has no usable
+        contact, and averaging it in costs more than leaving it out. Dropping every
+        decode channel is refused — the previous picks are kept and a warning logged.
+        """
+        excluded = {str(n).strip().lower() for n in names if str(n).strip()}
+        if excluded == self._excluded:
+            return
+        self._excluded = excluded
+        log.info("signal check: excluded channels %s", sorted(excluded) or "none")
+        with self._lock:
+            if self.reader is not None:
+                self._rebuild_picks_locked()
 
     # -- connection (reader thread) ----------------------------------------
     def _connect(self) -> bool:
@@ -123,19 +161,18 @@ class LslEegBackend(Backend):
                         "retrying", what)
             return False
         reader = LslEegReader(info, self.fallback_labels)
-        picks = pick_channels(reader.labels, self.decode_channels)
+        wanted = self._decode_labels()
+        picks = pick_channels(reader.labels, wanted)
         if not picks:
             reader.close()
             raise RuntimeError(
                 f"LSL stream '{reader.name}' has none of the SSVEP channels "
-                f"{self.decode_channels} (labels: {reader.labels}); pass --channels")
-        missing = [c for c in self.decode_channels
+                f"{wanted} (labels: {reader.labels}); pass --channels")
+        missing = [c for c in wanted
                    if c.lower() not in (lab.lower() for lab in reader.labels)]
         if missing:
             log.info("SSVEP channels not in stream (skipped): %s", missing)
-        session = SsvepSession(reader.srate, len(picks), display_latency_s=self.display_latency_s,
-                               line_freq=self.line_freq, **self.ssvep_options)
-        session.set_targets(self.targets)
+        session = self._make_session(reader.srate, len(picks))
         with self._lock:
             self.reader = reader
             self.labels = reader.labels
@@ -146,6 +183,34 @@ class LslEegBackend(Backend):
         log.info("%s: decoding on %s", self.name, [reader.labels[i] for i in picks])
         self.connected.set()
         return True
+
+    def _decode_labels(self) -> list[str]:
+        """SSVEP channels still in play, i.e. minus the ones the signal check dropped."""
+        return [c for c in self.decode_channels if c.lower() not in self._excluded]
+
+    def _make_session(self, srate: float, n_picks: int) -> SsvepSession:
+        session = SsvepSession(srate, n_picks, display_latency_s=self.display_latency_s,
+                               line_freq=self.line_freq, **self.ssvep_options)
+        session.set_targets(self.targets)
+        return session
+
+    def _rebuild_picks_locked(self) -> None:
+        """Re-pick the decode channels and start a fresh SSVEP session. Holds `_lock`.
+
+        The session is rebuilt rather than reused because its buffers are sized by the
+        channel count. This only happens between stages, with no window open.
+        """
+        assert self.reader is not None
+        picks = pick_channels(self.labels, self._decode_labels())
+        if not picks:
+            log.warning("signal check excluded every SSVEP channel (%s); keeping %s",
+                        sorted(self._excluded), [self.labels[i] for i in self.picks])
+            return
+        if picks == self.picks:
+            return
+        self.picks = picks
+        self.session = self._make_session(self.reader.srate, len(picks))
+        log.info("%s: decoding on %s", self.name, [self.labels[i] for i in picks])
 
     def _reader_main(self) -> None:
         try:
@@ -216,6 +281,7 @@ class LslEegBackend(Backend):
             await asyncio.gather(self._tick(emit), self._pump(emit))
         finally:
             self._stop.set()
+            self.baseline.abort()
             await asyncio.get_running_loop().run_in_executor(None, self._thread.join, 1.0)
             self._loop = None
             self._decisions = None
@@ -266,19 +332,36 @@ class LslEegBackend(Backend):
         q = channel_quality(data[:, self.eeg_idx], self.reader.srate, self.line_freq)
         return {self.labels[i]: round(float(v), 3) for i, v in zip(self.eeg_idx, q)}
 
+    def _occipital_picks(self) -> list[int]:
+        """Occipital channels for the calm/focus features, minus the excluded ones."""
+        wanted = [c for c in self.occipital_channels if c.lower() not in self._excluded]
+        return pick_channels(self.labels, wanted) or self.picks
+
     def _update_calm_focus(self) -> None:
-        # PLACEHOLDER — NOT A VALIDATED MEASURE. calm = occipital alpha relative power,
-        # focus = beta / (theta + alpha) "engagement index", each normalised by a running
-        # min/max over the session. Replace with a calibrated model before any claims.
+        # The FEATURES are still heuristics, NOT VALIDATED MEASURES: calm = occipital
+        # alpha relative power, focus = beta / (theta + alpha) "engagement index".
+        # Their SCALE is now per-person: the awakening stage (baseline_start ..
+        # baseline_end) measures each feature's resting distribution, and the game sees
+        # the value's position in that distribution (eeg/baseline.py). Before a baseline
+        # has been recorded the old running min/max over the session is used, so the
+        # game still works if the operator skips the awakening.
+        # Replace the features with a calibrated model before making any claims.
         data = self._recent(2.0)
         if data is None or self.reader is None:
             return
-        occ = pick_channels(self.labels, self.occipital_channels) or self.picks
+        occ = self._occipital_picks()
         p = band_power(data[:, occ], self.reader.srate,
                        [(2.0, 30.0), (4.0, 8.0), (8.0, 12.0), (13.0, 30.0)]).mean(axis=1)
         total, theta, alpha, beta = (max(float(v), 1e-12) for v in p)
-        calm = self._calm_range(alpha / total)
-        focus = self._focus_range(beta / (theta + alpha))
+        calm_raw = alpha / total
+        focus_raw = beta / (theta + alpha)
+
+        self.baseline.add(calm=calm_raw, focus=focus_raw)
+        calm_scale = self.baseline.scale("calm")
+        focus_scale = self.baseline.scale("focus")
+        calm = calm_scale(calm_raw) if calm_scale else self._calm_range(calm_raw)
+        focus = focus_scale(focus_raw) if focus_scale else self._focus_range(focus_raw)
+
         self._calm += 0.2 * (calm - self._calm)    # light smoothing at 10 Hz
         self._focus += 0.2 * (focus - self._focus)
 
